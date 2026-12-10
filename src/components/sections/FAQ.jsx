@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@heroui/react";
 import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { faqs } from "@/lib/data";
@@ -25,17 +26,15 @@ export default function FAQ() {
 
         <div className="mb-6 flex flex-wrap justify-center gap-2">
           {categories.map((name) => (
-            <button
+            <Button
               key={name}
-              onClick={() => changeCategory(name)}
-              className={`rounded-full border px-4 py-1.5 text-sm transition ${
-                category === name
-                  ? "border-brand bg-brand text-white dark:text-bg"
-                  : "border-line hover:border-brand"
-              }`}
+              size="sm"
+              variant={category === name ? "primary" : "outline"}
+              onPress={() => changeCategory(name)}
+              className="rounded-full"
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
 

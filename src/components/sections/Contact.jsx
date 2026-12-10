@@ -1,56 +1,70 @@
 "use client";
 import { useState } from "react";
-import { Mail, MessageCircle, Phone, CheckCircle2 } from "lucide-react";
+import { Button, TextField, Label, Input, TextArea, FieldError } from "@heroui/react";
+import { Mail, MessageCircle, Phone, CheckCircle2, AlertCircle } from "lucide-react";
 import { site } from "@/lib/data";
+import { validateContact } from "@/lib/validate";
 import SectionHead from "@/components/ui/SectionHead";
 
 const fields = [
   { name: "name", label: "Full name", type: "text", placeholder: "Your name" },
-  { name: "email", label: "Email address", type: "email", placeholder: "contact.mirazahammed@gmail.com" },
-  { name: "phone", label: "Phone number", type: "tel", placeholder: "01872249768" },
+  { name: "email", label: "Email address", type: "email", placeholder: "name@example.com" },
+  { name: "phone", label: "Phone number", type: "tel", placeholder: "01712345678" },
 ];
 
-function validate(values) {
-  const errors = {};
-  if (values.name.trim().length < 2) {
-    errors.name = "Please enter your full name.";
-  }
-  if (!/^\S+@\S+\.\S+$/.test(values.email)) {
-    errors.email = "Enter a valid email, like contact.mirazahammed@gmail.com.";
-  }
-  if (!/^(\+?88)?01[3-9]\d{8}$/.test(values.phone.replace(/[\s-]/g, ""))) {
-    errors.phone = "Enter a valid Bangladeshi number, like 01872249768.";
-  }
-  if (values.message.trim().length < 10) {
-    errors.message = "Write at least 10 characters.";
-  }
-  return errors;
-}
+const emptyValues = { name: "", email: "", phone: "", message: "" };
 
 export default function Contact() {
+  const [values, setValues] = useState(emptyValues);
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
 
-  const handleSubmit = (event) => {
+  const handleChange = (name, value) => {
+    setValues((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: undefined }));
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    const found = validate(values);
+    setServerError("");
 
+    const found = validateContact(values);
     setErrors(found);
     if (Object.keys(found).length > 0) {
       setSent(false);
       return;
     }
 
-    setSent(true);
-    form.reset();
-  };
+    setLoading(true);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const data = await response.json();
 
-  const inputClass = (hasError) =>
-    `w-full rounded-xl border bg-bg px-4 py-3 outline-none transition focus:border-brand ${
-      hasError ? "border-red-500" : "border-line"
-    }`;
+      if (!response.ok) {
+        setSent(false);
+        if (data.errors) {
+          setErrors(data.errors);
+        } else {
+          setServerError(data.error || "Something went wrong. Please try again.");
+        }
+        return;
+      }
+
+      setSent(true);
+      setValues(emptyValues);
+    } catch {
+      setSent(false);
+      setServerError("Network error. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <section id="contact" className="mx-auto max-w-6xl px-5 py-20">
@@ -108,46 +122,49 @@ export default function Contact() {
             </p>
           )}
 
+          {serverError && (
+            <p
+              role="alert"
+              className="flex items-center gap-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-500"
+            >
+              <AlertCircle size={18} /> {serverError}
+            </p>
+          )}
+
           {fields.map((field) => (
-            <div key={field.name}>
-              <label htmlFor={field.name} className="mb-1.5 block text-sm font-medium">
-                {field.label}
-              </label>
-              <input
-                id={field.name}
-                name={field.name}
+            <TextField
+              key={field.name}
+              name={field.name}
+              fullWidth
+              isInvalid={Boolean(errors[field.name])}
+            >
+              <Label>{field.label}</Label>
+              <Input
                 type={field.type}
                 placeholder={field.placeholder}
-                aria-invalid={Boolean(errors[field.name])}
-                className={inputClass(errors[field.name])}
+                value={values[field.name]}
+                onChange={(event) => handleChange(field.name, event.target.value)}
+                className="w-full"
               />
-              {errors[field.name] && (
-                <p className="mt-1 text-sm text-red-500">{errors[field.name]}</p>
-              )}
-            </div>
+              <FieldError>{errors[field.name]}</FieldError>
+            </TextField>
           ))}
 
-          <div>
-            <label htmlFor="message" className="mb-1.5 block text-sm font-medium">
-              Message
-            </label>
-            <textarea
-              id="message"
-              name="message"
+          <TextField name="message" fullWidth isInvalid={Boolean(errors.message)}>
+            <Label>Message</Label>
+            <TextArea
               rows={4}
               placeholder="What do you want to build?"
-              aria-invalid={Boolean(errors.message)}
-              className={inputClass(errors.message)}
+              value={values.message}
+              onChange={(event) => handleChange("message", event.target.value)}
+              className="w-full"
             />
-            {errors.message && <p className="mt-1 text-sm text-red-500">{errors.message}</p>}
-          </div>
+            <FieldError>{errors.message}</FieldError>
+          </TextField>
 
-          <button
-            type="submit"
-            className="w-full rounded-full bg-brand py-3 font-medium text-white transition hover:opacity-90 dark:text-bg"
-          >
-            Send message
-          </button>
+          <Button type="submit" variant="primary" isPending={loading} className="w-full rounded-full">
+            {loading ? "Sending..." : "Send message"}
+          </Button>
         </form>
       </div>
     </section>
